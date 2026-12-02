@@ -27,9 +27,9 @@ from game import FIXED_SEED, Game
 from map import HUD_HEIGHT, MAP_HEIGHT, TILE_SIZE, WINDOW_SIZE, draw_artifacts, draw_map
 
 GHOST_BLURB = (
-    ("chaser", "1", "Chaser", "walks the shortest path to your tile"),
-    ("ambusher", "2", "Ambusher", "aims four tiles ahead of your facing"),
-    ("sentinel", "3", "Sentinel", "camps a chokepoint on your route"),
+    ("chaser", "1 -", "Chaser", "Walks the Shortest Path to Your Tile"),
+    ("ambusher", "2 -", "Ambusher", "Aims Four Tiles Ahead of Your Facing"),
+    ("sentinel", "3 -", "Sentinel", "Camps a Chokepoint on Your Route"),
 )
 
 
@@ -77,7 +77,23 @@ class App:
         pygame.mixer.pre_init(22050, -16, 1, 512)
         pygame.init()
         pygame.key.set_repeat(0)
-        self.screen = pygame.display.set_mode(WINDOW_SIZE)
+        # Keep the original game resolution for all drawing and game logic.
+        # Only the displayed window is enlarged/resized.
+        self.screen = pygame.Surface(WINDOW_SIZE)
+
+        # Open a larger window when the desktop has room for it.
+        desktop = pygame.display.Info()
+        scale = min(
+            1.4,
+            (desktop.current_w - 80) / WINDOW_SIZE[0],
+            (desktop.current_h - 120) / WINDOW_SIZE[1],
+        )
+        scale = max(0.5, scale)
+        initial_size = (
+            round(WINDOW_SIZE[0] * scale),
+            round(WINDOW_SIZE[1] * scale),
+        )
+        self.window = pygame.display.set_mode(initial_size, pygame.RESIZABLE)
         pygame.display.set_caption("Escape the Haunted Mansion")
         self.clock = pygame.time.Clock()
         self.title_font = pygame.font.SysFont("georgia", 34, bold=True)
@@ -104,9 +120,26 @@ class App:
                 elif event.type == pygame.KEYDOWN:
                     running = self.on_key(event.key)
             self.draw()
+            self.present()
             pygame.display.flip()
             self.clock.tick(60)
         pygame.quit()
+
+    def present(self):
+        """Resize the finished picture without changing the game coordinates."""
+        width, height = self.window.get_size()
+        scale = min(width / WINDOW_SIZE[0], height / WINDOW_SIZE[1])
+        scaled_size = (
+            max(1, round(WINDOW_SIZE[0] * scale)),
+            max(1, round(WINDOW_SIZE[1] * scale)),
+        )
+
+        # Preserve proportions; unused space becomes a dark border.
+        picture = pygame.transform.scale(self.screen, scaled_size)
+        x = (width - scaled_size[0]) // 2
+        y = (height - scaled_size[1]) // 2
+        self.window.fill((8, 6, 16))
+        self.window.blit(picture, (x, y))
 
     def on_key(self, key):
         if self.mode == "menu":
@@ -141,10 +174,10 @@ class App:
         if outcome == "collected":
             self.audio.play("collected")
             if self.game.player.collected == 2:
-                self.flash("The last artifact has appeared")
+                self.flash("The last artifact has appeared!")
         elif outcome == "unlocked":
             self.audio.play("unlocked")
-            self.flash("The exit is unlocked")
+            self.flash("The exit is unlocked!")
         elif outcome == "win":
             self.audio.play("win")
             self.mode = "done"
@@ -265,25 +298,30 @@ class App:
             2,
         )
         found = game.player.collected
-        exit_text = "Exit open" if game.player.exit_unlocked() else "Exit locked"
+        exit_text = "Exit Open" if game.player.exit_unlocked() else "Exit Locked"
         exit_color = (128, 214, 150) if game.player.exit_unlocked() else (224, 112, 122)
-        speed = "every turn" if game.interval == 1 else "every 2 turns"
-        self.blit(self.font, f"Artifacts  {found}/3", (16, MAP_HEIGHT + 10), (236, 214, 140))
-        self.blit(self.font, exit_text, (190, MAP_HEIGHT + 10), exit_color)
-        self.blit(self.small, f"Turn {game.turns}", (340, MAP_HEIGHT + 14), (180, 170, 160))
-        self.blit(self.small, f"Ghosts move {speed}", (440, MAP_HEIGHT + 14), (180, 170, 160))
+        speed = "Every Turn" if game.interval == 1 else "Every 2 Turns"
+        self.blit(self.font, f"Artifacts Collected:  {found}/3", (16, MAP_HEIGHT + 10), (236, 214, 140))
+        self.blit(self.font, exit_text, (290, MAP_HEIGHT + 10), exit_color)
+        self.blit(self.small, f"Turn {game.turns}", (440, MAP_HEIGHT + 14), (180, 170, 160))
+        self.blit(self.small, f"Ghosts Move: {speed}", (540, MAP_HEIGHT + 14), (180, 170, 160))
 
         x = 16
         y = MAP_HEIGHT + 44
         if not game.ghosts:
-            self.blit(self.small, "No ghosts", (x, y), (180, 170, 160))
+            self.blit(self.small, "No Ghosts", (x, y), (180, 170, 160))
         for ghost in game.ghosts:
             pygame.draw.circle(self.screen, ghost.color, (x + 6, y + 8), 6)
             label = ghost.name.capitalize()
             self.blit(self.small, label, (x + 16, y), (230, 222, 214))
             x += 16 + self.small.size(label)[0] + 18
 
-        hint = "WASD or arrows    R restart    M menu    H paths    N sound"
+        sound_status = "OFF" if self.audio.muted else "ON"
+
+        hint = (
+          f"WASD or Arrows    R - Restart    M - Menu    "
+          f"H - Show Paths    N - Sound Toggle: {sound_status}"
+          )
         self.blit(self.small, hint, (16, MAP_HEIGHT + 72), (168, 158, 148))
         if self.message and pygame.time.get_ticks() < self.message_until:
             self.blit(self.font, self.message, (16, MAP_HEIGHT + 94), (236, 214, 140))
@@ -299,7 +337,7 @@ class App:
                         )
                     else:
                         parts.append(f"{ghost.name} {ghost.last_nodes}")
-                text = "Last replan: " + (", ".join(parts) if parts else "no ghosts")
+                text = "Last replan: " + (", ".join(parts) if parts else "No Ghosts")
             self.blit(self.small, text, (16, MAP_HEIGHT + 96), (168, 158, 148))
 
     def draw_banner(self, game):
@@ -307,16 +345,16 @@ class App:
         shade.fill((8, 6, 16, 170))
         self.screen.blit(shade, (0, 0))
         if game.result == "win":
-            title = "You escaped"
-            detail = f"{game.player.collected}/3 artifacts, {game.turns} turns"
+            title = "You Escaped!"
+            detail = f"{game.player.collected}/3 artifacts in {game.turns} turns"
             color = (186, 228, 176)
         else:
-            title = "The mansion kept you"
-            detail = f"Caught on turn {game.turns}"
+            title = "The Mansion Kept You"
+            detail = f"Caught on Turn {game.turns}"
             color = (224, 112, 122)
         self.centered(self.title_font, title, MAP_HEIGHT // 2 - 36, color)
         self.centered(self.font, detail, MAP_HEIGHT // 2 + 8, (236, 228, 216))
-        self.centered(self.small, "R restart    M menu", MAP_HEIGHT // 2 + 44, (180, 170, 160))
+        self.centered(self.small, "R - Restart    M - Menu", MAP_HEIGHT // 2 + 44, (180, 170, 160))
 
     def draw_menu_floor(self):
         """Keep the title screen on the same grid instead of a blank bar."""
@@ -343,7 +381,7 @@ class App:
         )
         self.centered(
             self.small,
-            "You move one tile. Then every ghost moves one tile.",
+            "One step for you. One step closer for them.",
             126,
             (180, 170, 160),
         )
@@ -357,7 +395,7 @@ class App:
             "sentinel": self.sentinel,
         }
         for name, number, label, blurb in GHOST_BLURB:
-            state = "on" if flags[name] else "off"
+            state = "On" if flags[name] else "Off"
             state_color = (128, 214, 150) if flags[name] else (150, 130, 140)
             self.blit(self.font, f"{number}  {label}", (150, y), (236, 228, 216))
             self.blit(self.font, state, (330, y), state_color)
@@ -365,16 +403,16 @@ class App:
             y += 34
 
         y += 16
-        speed = "every turn" if self.interval == 1 else "every 2 turns"
-        artifacts = "random each run" if self.seed is None else f"fixed seed {self.seed}"
-        self.blit(self.font, "Up / Down    ghost speed", (150, y), (236, 228, 216))
+        speed = "Every Turn" if self.interval == 1 else "Every 2 Turns"
+        artifacts = "Random Each Run" if self.seed is None else f"Fixed Seed {self.seed}"
+        self.blit(self.font, "Up / Down -  Ghost Speed", (150, y), (236, 228, 216))
         self.blit(self.font, speed, (470, y), (236, 214, 140))
         y += 34
-        self.blit(self.font, "Left / Right artifacts", (150, y), (236, 228, 216))
+        self.blit(self.font, "Left / Right - Artifacts", (150, y), (236, 228, 216))
         self.blit(self.font, artifacts, (470, y), (236, 214, 140))
         y += 56
-        self.centered(self.font, "Enter to start", y, (236, 220, 180))
-        self.centered(self.small, "Esc quits    N sound", y + 36, (180, 170, 160))
+        self.centered(self.font, "Enter to Start", y, (236, 220, 180))
+        self.centered(self.small, "Esc - Quit Game", y + 36, (180, 170, 160))
 
     def blit(self, font, text, pos, color):
         self.screen.blit(font.render(text, True, color), pos)
