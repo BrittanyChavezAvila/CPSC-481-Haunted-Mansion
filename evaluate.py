@@ -20,7 +20,11 @@ PAIRS = [
     ("sentinel to player", find_one("S"), find_one("P")),
     ("chaser to sentinel", find_one("C"), find_one("S")),
     ("exit to ambusher", find_one("E"), find_one("A")),
+<<<<<<< HEAD
     ("sentinel to exit", find_one("S"), find_one("E"))
+=======
+    ("sentinel to exit", find_one("S"), find_one("E")),
+>>>>>>> 8de3492 (Update evaluation scripts and project documentation)
 ]
 
 REPEAT = 40
