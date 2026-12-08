@@ -14,21 +14,17 @@ from collections import deque
 
 DIRECTIONS = ((1, 0), (-1, 0), (0, 1), (0, -1))
 
-
 def manhattan(a, b):
     return abs(a[0] - b[0]) + abs(a[1] - b[1])
-
 
 def neighbors(pos):
     x, y = pos
     for dx, dy in DIRECTIONS:
         yield (x + dx, y + dy)
 
-
 def _priority(g_cost, pos, goal):
     heuristic = manhattan(pos, goal)
-    return g_cost + heuristic + heuristic * 0.001
-
+    return (g_cost + heuristic, heuristic)
 
 def reconstruct(came_from, current):
     path = [current]
@@ -37,7 +33,6 @@ def reconstruct(came_from, current):
         path.append(current)
     path.reverse()
     return path
-
 
 def astar(start, goal, walkable):
     """Return (path, nodes_expanded).
@@ -51,8 +46,8 @@ def astar(start, goal, walkable):
         return [], 0
 
     counter = 0
-    # A fraction of the heuristic breaks ties toward the goal. It stays
-    # below the cost of one step, so the path is still a shortest path.
+    # Manhattan distance guides A* toward the goal.
+    # The second priority value breaks ties toward the goal.
     open_heap = [(_priority(0, start, goal), 0, counter, start)]
     came_from = {start: None}
     g_score = {start: 0}
@@ -81,7 +76,6 @@ def astar(start, goal, walkable):
                 )
     return [], expanded
 
-
 def bfs(start, goal, walkable):
     """Return (path, nodes_expanded) for an unweighted shortest path."""
     if start == goal:
@@ -102,7 +96,6 @@ def bfs(start, goal, walkable):
                 came_from[nxt] = current
                 queue.append(nxt)
     return [], expanded
-
 
 def distance_map(start, walkable):
     """BFS distance from start to every reachable tile, plus nodes expanded.
