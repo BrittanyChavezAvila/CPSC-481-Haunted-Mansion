@@ -23,6 +23,7 @@ import struct
 
 import pygame
 
+from pathlib import Path
 from game import FIXED_SEED, Game
 from map import HUD_HEIGHT, MAP_HEIGHT, TILE_SIZE, WINDOW_SIZE, draw_artifacts, draw_map
 
@@ -95,6 +96,35 @@ class App:
         )
         self.window = pygame.display.set_mode(initial_size, pygame.RESIZABLE)
         pygame.display.set_caption("Escape the Haunted Mansion")
+        assets = Path(__file__).resolve().parent / "assets"
+
+        self.ghost_sprites = {}
+
+        for name in ("chaser", "ambusher", "sentinel"):
+            image = pygame.image.load(
+            str(assets / f"{name}.png")
+            ).convert_alpha()
+
+            self.ghost_sprites[name] = pygame.transform.scale(
+                image, (40, 40)
+            )
+
+        self.player_sprite = pygame.image.load(
+            str(assets / "player.png")
+        ).convert_alpha()
+
+        self.player_sprite = pygame.transform.scale(
+            self.player_sprite, (40, 40)
+        )
+
+        self.artifact_sprite = pygame.image.load(
+            str(assets / "artifact.png")
+        ).convert_alpha()
+
+        self.artifact_sprite = pygame.transform.scale(
+            self.artifact_sprite, (32, 32)
+        )
+
         self.clock = pygame.time.Clock()
         self.title_font = pygame.font.SysFont("georgia", 34, bold=True)
         self.font = pygame.font.SysFont("georgia", 20)
@@ -238,40 +268,75 @@ class App:
         for ghost in game.ghosts:
             self.draw_ghost(ghost, game)
         self.draw_player(game)
-        draw_artifacts(self.screen, game.artifacts, game.revealed)
+        draw_artifacts(
+            self.screen,
+            game.artifacts,
+            game.revealed,
+            self.artifact_sprite
+        )
+        self.draw_lighting(game)
         self.draw_hud(game)
         if game.result:
             self.draw_banner(game)
 
+    def draw_lighting(self, game):
+        player = game.player
+
+        cx = player.x * TILE_SIZE + TILE_SIZE // 2
+        cy = player.y * TILE_SIZE + TILE_SIZE // 2
+
+        radius = 120
+        darkness = 150
+
+        # Dark overlay covering only the mansion
+        overlay = pygame.Surface(
+            (WINDOW_SIZE[0], MAP_HEIGHT),
+            pygame.SRCALPHA
+        )
+
+        overlay.fill((0, 0, 0, darkness))
+
+        # Create a soft spotlight around the player
+        for r in range(radius, 0, -2):
+            alpha = int(darkness * (r / radius) ** 2)
+
+            pygame.draw.circle(
+                overlay,
+                (0, 0, 0, alpha),
+                (cx, cy),
+                r
+            )
+
+        self.screen.blit(overlay, (0, 0))
+
     def draw_player(self, game):
         player = game.player
+
         center = (
             player.x * TILE_SIZE + TILE_SIZE // 2,
             player.y * TILE_SIZE + TILE_SIZE // 2,
         )
-        pygame.draw.circle(self.screen, (28, 44, 92), center, TILE_SIZE // 3 + 2)
-        pygame.draw.circle(self.screen, (64, 132, 255), center, TILE_SIZE // 3)
-        if player.dx or player.dy:
-            tip = (
-                center[0] + player.dx * (TILE_SIZE // 3),
-                center[1] + player.dy * (TILE_SIZE // 3),
-            )
-            pygame.draw.circle(self.screen, (220, 236, 255), tip, 4)
+
+        rect = self.player_sprite.get_rect(center=center)
+        self.screen.blit(self.player_sprite, rect)
 
     def draw_ghost(self, ghost, game):
-        sharing = [other for other in game.ghosts if other.pos == ghost.pos]
+        sharing = [
+            other for other in game.ghosts
+            if other.pos == ghost.pos
+        ]
+
         slot = sharing.index(ghost)
         shift = (slot - (len(sharing) - 1) / 2) * 12
+
         center = (
             ghost.x * TILE_SIZE + TILE_SIZE // 2 + int(shift),
             ghost.y * TILE_SIZE + TILE_SIZE // 2,
         )
-        radius = TILE_SIZE // 3 + 1
-        pygame.draw.circle(self.screen, ghost.color, center, radius)
-        eye_y = center[1] - 3
-        for side in (-5, 5):
-            pygame.draw.circle(self.screen, (245, 240, 250), (center[0] + side, eye_y), 3)
-            pygame.draw.circle(self.screen, (24, 18, 32), (center[0] + side, eye_y), 1)
+
+        sprite = self.ghost_sprites[ghost.name]
+        rect = sprite.get_rect(center=center)
+        self.screen.blit(sprite, rect)
 
     def draw_plans(self, game):
         for ghost in game.ghosts:
@@ -369,59 +434,281 @@ class App:
             y += TILE_SIZE
 
     def draw_menu(self):
+        width, height = WINDOW_SIZE
+
+        gold = (212, 180, 119)
+        cream = (236, 228, 216)
+        muted = (165, 150, 170)
+        green = (128, 214, 150)
+        red = (200, 100, 110)
+
+        # Dark background overlay
         shade = pygame.Surface(WINDOW_SIZE, pygame.SRCALPHA)
-        shade.fill((10, 8, 18, 188))
+        shade.fill((10, 8, 18, 225))
         self.screen.blit(shade, (0, 0))
-        self.centered(self.title_font, "Escape the Haunted Mansion", 48, (236, 220, 180))
-        self.centered(
-            self.font,
-            "Find three hidden artifacts, then leave through the exit.",
-            96,
-            (220, 210, 198),
+
+        # Outer decorative border
+        pygame.draw.rect(
+            self.screen, gold,
+            (20, 20, width - 40, height - 40),
+            2, border_radius=8
         )
+
+        # Game title
+        self.centered(
+            self.title_font,
+            "Escape the Haunted Mansion",
+            45, gold
+        )
+
         self.centered(
             self.small,
             "One step for you. One step closer for them.",
-            126,
-            (180, 170, 160),
+            100, muted
         )
 
-        y = 176
-        self.blit(self.font, "Ghosts", (150, y), (236, 220, 180))
-        y += 36
+        self.centered(
+            self.font,
+            "Find three artifacts and escape alive.",
+            130, cream
+        )
+
+        pygame.draw.line(
+            self.screen, gold,
+            (70, 170), (width - 70, 170), 1
+        )
+
+        # Ghost selection
         flags = {
             "chaser": self.chaser,
             "ambusher": self.ambusher,
-            "sentinel": self.sentinel,
+            "sentinel": self.sentinel
         }
-        for name, number, label, blurb in GHOST_BLURB:
-            state = "On" if flags[name] else "Off"
-            state_color = (128, 214, 150) if flags[name] else (150, 130, 140)
-            self.blit(self.font, f"{number}  {label}", (150, y), (236, 228, 216))
-            self.blit(self.font, state, (330, y), state_color)
-            self.blit(self.small, blurb, (420, y + 4), (180, 170, 160))
-            y += 34
 
-        y += 16
-        speed = "Every Turn" if self.interval == 1 else "Every 2 Turns"
-        artifacts = "Random Each Run" if self.seed is None else f"Fixed Seed {self.seed}"
-        self.blit(self.font, "Up / Down -  Ghost Speed", (150, y), (236, 228, 216))
-        self.blit(self.font, speed, (470, y), (236, 214, 140))
-        y += 34
-        self.blit(self.font, "Left / Right - Artifacts", (150, y), (236, 228, 216))
-        self.blit(self.font, artifacts, (470, y), (236, 214, 140))
-        y += 56
-        self.centered(self.font, "Enter to Start", y, (236, 220, 180))
-        self.centered(self.small, "Esc - Quit Game", y + 36, (180, 170, 160))
+        selected = sum(flags.values())
+
+        self.centered(
+            self.font,
+            f"Select Your Ghosts ({selected}/3)",
+            190, gold
+        )
+
+        descriptions = {
+            "chaser": "Follows your path",
+            "ambusher": "Predicts your moves",
+            "sentinel": "Guards chokepoints"
+        }
+
+        card_width = 220
+        card_height = 185
+        gap = 18
+
+        start_x = (
+            width - (card_width * 3 + gap * 2)
+        ) // 2
+
+        for i, name in enumerate(flags):
+            x = start_x + i * (card_width + gap)
+            y = 230
+
+            active = flags[name]
+
+            card = pygame.Rect(
+                x, y, card_width, card_height
+            )
+
+            # Card background
+            pygame.draw.rect(
+                self.screen,
+                (40, 29, 50) if active else (24, 21, 30),
+                card,
+                border_radius=10
+            )
+
+            # Selection border
+            pygame.draw.rect(
+                self.screen,
+                gold if active else (70, 60, 80),
+                card, 2,
+                border_radius=10
+            )
+
+            # Keyboard number
+            self.blit(
+                self.small,
+                f"[{i + 1}]",
+                (x + 12, y + 10),
+                muted
+            )
+
+            # Existing ghost sprite
+            sprite = pygame.transform.scale(
+                self.ghost_sprites[name], (76, 76)
+            )
+
+            if not active:
+                sprite.set_alpha(80)
+
+            sprite_rect = sprite.get_rect(
+                center=(x + card_width // 2, y + 55)
+            )
+
+            self.screen.blit(sprite, sprite_rect)
+
+            # Ghost name
+            label = self.font.render(
+                name.capitalize(), True, cream
+            )
+
+            self.screen.blit(
+                label,
+                label.get_rect(
+                    center=(x + card_width // 2, y + 105)
+                )
+            )
+
+            # Ghost description
+            description = self.small.render(
+                descriptions[name], True, muted
+            )
+
+            self.screen.blit(
+                description,
+                description.get_rect(
+                    center=(x + card_width // 2, y + 132)
+                )
+            )
+
+            # Selection status
+            status = self.small.render(
+                "ACTIVE" if active else "DISABLED",
+                True,
+                green if active else red
+            )
+
+            self.screen.blit(
+                status,
+                status.get_rect(
+                    center=(x + card_width // 2, y + 160)
+                )
+            )
+
+        self.centered(
+            self.small,
+            "Press 1, 2, or 3 to toggle ghosts",
+            430, muted
+        )
+
+        # Settings panel
+        settings = pygame.Rect(
+            80, 465, width - 160, 90
+        )
+
+        pygame.draw.rect(
+            self.screen, (28, 23, 38),
+            settings, border_radius=8
+        )
+
+        pygame.draw.rect(
+            self.screen, (90, 75, 100),
+            settings, 1, border_radius=8
+        )
+
+        speed = (
+            "Every Turn"
+            if self.interval == 1
+            else "Every 2 Turns"
+        )
+
+        artifacts = (
+            "Random Each Run"
+            if self.seed is None
+            else f"Fixed Seed {self.seed}"
+        )
+
+        self.blit(
+            self.font, "Ghost Speed",
+            (100, 480), cream
+        )
+
+        self.blit(
+            self.small, "[UP / DOWN]",
+            (290, 484), muted
+        )
+
+        self.blit(
+            self.font, speed,
+            (490, 480), gold
+        )
+
+        self.blit(
+            self.font, "Artifacts",
+            (100, 515), cream
+        )
+
+        self.blit(
+            self.small, "[LEFT / RIGHT]",
+            (290, 519), muted
+        )
+
+        self.blit(
+            self.font, artifacts,
+            (490, 515), gold
+        )
+
+        # Start button
+        button = pygame.Rect(
+            width // 2 - 180, 580, 360, 65
+        )
+
+        pygame.draw.rect(
+            self.screen, (100, 35, 52),
+            button, border_radius=10
+        )
+
+        # Animated glowing border
+        pulse = (
+            math.sin(pygame.time.get_ticks() / 350) + 1
+        ) / 2
+
+        glow = (
+            int(170 + 70 * pulse),
+            int(130 + 60 * pulse),
+            int(75 + 40 * pulse)
+        )
+
+        pygame.draw.rect(
+            self.screen, glow,
+            button, 3, border_radius=10
+        )
+
+        self.centered(
+            self.font,
+            "ENTER THE MANSION",
+            590, cream
+        )
+
+        self.centered(
+            self.small,
+            "Press ENTER to Start",
+            619, gold
+        )
+
+        self.centered(
+            self.small,
+            "ESC - Quit Game",
+            670, muted
+        )
+
 
     def blit(self, font, text, pos, color):
-        self.screen.blit(font.render(text, True, color), pos)
+        surface = font.render(text, True, color)
+        self.screen.blit(surface, pos)
 
     def centered(self, font, text, y, color):
         surface = font.render(text, True, color)
         x = (WINDOW_SIZE[0] - surface.get_width()) // 2
         self.screen.blit(surface, (x, y))
-
 
 def main():
     App().run()
