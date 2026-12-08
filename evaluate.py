@@ -20,14 +20,13 @@ PAIRS = [
     ("sentinel to player", find_one("S"), find_one("P")),
     ("chaser to sentinel", find_one("C"), find_one("S")),
     ("exit to ambusher", find_one("E"), find_one("A")),
+    ("sentinel to exit", find_one("S"), find_one("E"))
 ]
 
 REPEAT = 40
 
-
 def walkable(pos):
     return is_walkable(pos[0], pos[1])
-
 
 def time_search(search, start, goal):
     began = time.perf_counter()
@@ -37,7 +36,6 @@ def time_search(search, start, goal):
         path, nodes = search(start, goal, walkable)
     elapsed_ms = (time.perf_counter() - began) * 1000 / REPEAT
     return path, nodes, elapsed_ms
-
 
 def report_pair(label, start, goal):
     astar_path, astar_nodes, astar_ms = time_search(astar, start, goal)
@@ -58,7 +56,6 @@ def report_pair(label, start, goal):
         "same": same,
     }
 
-
 def print_row(row):
     match = "yes" if row["same"] else "NO"
     print(
@@ -67,7 +64,6 @@ def print_row(row):
         f"{row['astar_nodes']:>6} {row['bfs_nodes']:>6} "
         f"{row['astar_ms']:>8.3f} {row['bfs_ms']:>8.3f} {match:>5}"
     )
-
 
 def main():
     print("A* versus BFS on the haunted mansion")
@@ -104,7 +100,6 @@ def main():
     print(f"A* expanded fewer nodes on {fewer}/{len(rows)} cases.")
     if matched != len(rows):
         raise SystemExit(1)
-
 
 if __name__ == "__main__":
     main()
