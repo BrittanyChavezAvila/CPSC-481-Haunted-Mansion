@@ -10,7 +10,6 @@ from player import Player
 FIXED_SEED = 481
 MARKER = {"chaser": "C", "ambusher": "A", "sentinel": "S"}
 
-
 class Game:
     def __init__(self, active_ghosts, interval=1, seed=None):
         self.active_ghosts = list(active_ghosts)
@@ -146,6 +145,7 @@ class Game:
         self.player.face(dx, dy)
         self.player.x = nx
         self.player.y = ny
+        self.turns += 1
         outcome = "moved"
 
         if (nx, ny) in self.artifacts:
@@ -161,7 +161,6 @@ class Game:
             self.result = "win"
             return "win"
 
-        self.turns += 1
         if self.turns % self.interval == 0 and self._move_ghosts():
             self.result = "lose"
             return "lose"
