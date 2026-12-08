@@ -1,5 +1,5 @@
 ESCAPE THE HAUNTED MANSION - CPSC 481
-Brittany Chavez Avila, Justin Carranza, Vanessa Iwaki-Honore
+Brittany Chavez Avila, Justin Carranza & Vanessa Iwaki-Honore
 
 SYSTEM REQUIREMENTS
 - Windows 10/11, macOS, or Linux with a desktop display
@@ -23,6 +23,9 @@ RUNNING THE GAME
 
 A* VS BFS EVALUATION
        python evaluate.py
+
+AUTOMATED GAMEPLAY EVALUATION
+       python trials.py
 
 No environment variables, datasets, accounts, or credentials are needed.
 
